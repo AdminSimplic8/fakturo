@@ -231,7 +231,7 @@ export function EmptyState({ icon: Icon, title, text, action }: { icon: LucideIc
       className="card flex flex-col items-center px-8 py-16 text-center"
     >
       <div className="relative mb-5">
-        <div className="absolute inset-0 animate-pulse rounded-3xl bg-brand-200 blur-xl" />
+        <div className="absolute inset-0 rounded-3xl bg-brand-200 opacity-70 blur-xl" />
         <div className="relative grid size-16 place-items-center rounded-3xl bg-gradient-to-br from-brand-500 to-violet-500 text-white shadow-lift">
           <Icon size={28} strokeWidth={1.8} />
         </div>

@@ -74,7 +74,7 @@
   background-color: rgb(100 116 139 / 0.5);
 }
 
-/* Dezente, animierte Hintergrund-Farbflächen */
+/* Dezente Hintergrund-Farbflächen – bewusst ohne Dauer-Animation, damit die App im Leerlauf keine Leistung braucht */
 .aurora {
   position: absolute;
   inset: 0;
@@ -88,7 +88,6 @@
   border-radius: 50%;
   filter: blur(80px);
   opacity: 0.55;
-  animation: float 22s ease-in-out infinite alternate;
 }
 .aurora::before {
   width: 520px;
@@ -103,15 +102,6 @@
   left: 40%;
   bottom: -260px;
   background: radial-gradient(circle, #fbcfe8 0%, transparent 70%);
-  animation-delay: -8s;
-}
-@keyframes float {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(60px, -40px, 0) scale(1.08);
-  }
 }
 
 /* Komponenten-Klassen in eigener Ebene, damit Utility-Klassen (z. B. pl-10) sie überschreiben können */

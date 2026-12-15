@@ -50,6 +50,11 @@ Für Updates einfach die neue `Fakturo-Setup.exe` installieren – deine Daten b
   <img src="docs/screenshots/vorlage.png" width="49%" alt="Rechnungsvorlage">
 </p>
 
+## Neu in Version 1.0.3
+
+- **Weniger Leistungsbedarf:** Die Farbflächen im Hintergrund bewegen sich nicht mehr dauerhaft. Im Leerlauf braucht Fakturo jetzt praktisch keine Rechenleistung (vorher etwa ein Viertel eines CPU-Kerns ohne Grafikkarte).
+- **Kleiner:** Die Word-Bibliothek ist jetzt direkt in die App eingebaut, statt komplett mitgeliefert zu werden (installiert etwa 20 MB weniger).
+
 ## Neu in Version 1.0.2
 
 - **Leistungsdatum** und **„Zahlbar bis“** erscheinen standardmäßig nicht mehr auf der Rechnung. Unter *Einstellungen → Rechnungsvorlage → Angaben auf der Rechnung* lassen sie sich einschalten.
@@ -121,7 +126,7 @@ npm run dist:win     # Windows-Installer bauen → dist/Fakturo-Setup.exe
 **Neue Version veröffentlichen:** Version in `package.json` erhöhen, dann
 
 ```bash
-git tag v1.0.2 && git push --tags
+git tag v1.0.3 && git push --tags
 ```
 
 GitHub Actions baut daraufhin auf einem Windows-Rechner den Installer, testet die App automatisch
