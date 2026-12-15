@@ -7,6 +7,9 @@ import { registerIpc } from './ipc'
 // Ordnerstruktur muss vor "ready" feststehen
 const paths = setupPaths()
 
+// Oberfläche immer auf Deutsch (z. B. Datumsfelder als TT.MM.JJJJ – auch bei englischem Windows)
+app.commandLine.appendSwitch('lang', 'de')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

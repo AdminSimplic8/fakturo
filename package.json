@@ -1,7 +1,7 @@
 {
   "name": "fakturo",
   "productName": "Fakturo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Fakturo – Rechnungen & Kunden. Einfach, lokal, schön.",
   "main": "./out/main/index.js",
   "author": "Fakturo",
