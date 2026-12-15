@@ -219,30 +219,43 @@ export function InvoiceEditor({ initial, isNew }: { initial: Invoice; isNew: boo
                     onChange={(e) => e.target.value && update({ date: e.target.value, dueDate: addDays(e.target.value, Math.max(term, 0)) })}
                   />
                 </Field>
-                <Field label="Leistungsdatum / -zeitraum">
-                  <Input value={inv.serviceDate} onChange={(e) => update({ serviceDate: e.target.value })} placeholder="wie Rechnungsdatum" />
-                </Field>
-                <Field label="Zahlbar bis">
-                  <Input type="date" value={inv.dueDate} onChange={(e) => update({ dueDate: e.target.value })} />
-                  <div className="mt-2 flex gap-1.5">
-                    {[7, 14, 30].map((d) => (
-                      <button
-                        key={d}
-                        onClick={() => update({ dueDate: addDays(inv.date, d) })}
-                        className={cn(
-                          'rounded-lg px-2.5 py-1 text-[12px] font-medium transition',
-                          term === d ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        )}
-                      >
-                        {d} Tage
-                      </button>
-                    ))}
-                  </div>
-                </Field>
+                {settings.invoice.showServiceDate && (
+                  <Field label="Leistungsdatum / -zeitraum">
+                    <Input value={inv.serviceDate} onChange={(e) => update({ serviceDate: e.target.value })} placeholder="wie Rechnungsdatum" />
+                  </Field>
+                )}
+                {settings.invoice.showDueDate && (
+                  <Field label="Zahlbar bis">
+                    <Input type="date" value={inv.dueDate} onChange={(e) => update({ dueDate: e.target.value })} />
+                    <div className="mt-2 flex gap-1.5">
+                      {[7, 14, 30].map((d) => (
+                        <button
+                          key={d}
+                          onClick={() => update({ dueDate: addDays(inv.date, d) })}
+                          className={cn(
+                            'rounded-lg px-2.5 py-1 text-[12px] font-medium transition',
+                            term === d ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          )}
+                        >
+                          {d} Tage
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                )}
                 <Field label="Rechnungsnummer" hint={!inv.number ? 'Wird beim Speichern automatisch vergeben.' : undefined}>
                   <Input value={inv.number} onChange={(e) => update({ number: e.target.value })} placeholder={previewNumber} />
                 </Field>
               </div>
+              {(!settings.invoice.showServiceDate || !settings.invoice.showDueDate) && (
+                <p className="mt-3 text-[12.5px] text-slate-400">
+                  Leistungsdatum, „Zahlbar bis“ und Anrede kannst du unter{' '}
+                  <button onClick={() => navigate({ name: 'settings' })} className="font-medium text-brand-600 hover:underline">
+                    Einstellungen → Rechnungsvorlage
+                  </button>{' '}
+                  ein- oder ausblenden.
+                </p>
+              )}
             </Section>
 
             <Section title="Positionen" step={3}>

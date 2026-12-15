@@ -9,11 +9,12 @@ import {
   addressLines,
   calcTotals,
   fillPlaceholders,
-  formatDate,
   formatMoney,
   formatNumber,
   formatRate,
-  letterSalutation,
+  invoiceIntro,
+  invoiceMetaRows,
+  invoiceSalutation,
   lineNet
 } from './calc'
 
@@ -111,14 +112,7 @@ export function renderInvoiceHtml(invoice: Invoice, settings: Settings, opts: Te
     ? recipient.map((l) => `<div>${esc(l)}</div>`).join('')
     : `<div class="ph">Kunde auswählen</div><div class="ph">Straße und Hausnummer</div><div class="ph">PLZ Ort</div>`
 
-  const meta: [string, string][] = [
-    ['Rechnungsnr.', number],
-    ['Rechnungsdatum', formatDate(invoice.date)],
-    ['Leistungsdatum', invoice.serviceDate.trim() || formatDate(invoice.date)]
-  ]
-  if (invoice.customer?.number) meta.push(['Kundennr.', invoice.customer.number])
-  if (invoice.customer?.vatId) meta.push(['USt-IdNr. Kunde', invoice.customer.vatId])
-  if (invoice.dueDate) meta.push(['Zahlbar bis', formatDate(invoice.dueDate)])
+  const meta = invoiceMetaRows(invoice, settings, number)
 
   const rows = invoice.items.length
     ? invoice.items
@@ -147,9 +141,9 @@ export function renderInvoiceHtml(invoice: Invoice, settings: Settings, opts: Te
     )
     .join('')
 
-  const intro = fillPlaceholders(invoice.introText, invoice, settings, number)
+  const intro = invoiceIntro(invoice, settings, number)
   const closing = fillPlaceholders(invoice.closingText, invoice, settings, number)
-  const salutation = esc(letterSalutation(invoice.customer))
+  const salutation = invoiceSalutation(invoice, settings, number)
 
   const fontFace = opts.fontSrc
     ? `@font-face { font-family: 'Inter'; src: url('${opts.fontSrc}') format('woff2'); font-weight: 100 900; font-style: normal; }`
@@ -199,6 +193,7 @@ export function renderInvoiceHtml(invoice: Invoice, settings: Settings, opts: Te
   .title span { color: #9ca3af; font-weight: 500; font-size: 12pt; letter-spacing: 0; margin-left: 2mm; }
   .salutation { margin-top: 6mm; }
   .intro { margin-top: 2mm; white-space: normal; }
+  .intro.intro-first { margin-top: 6mm; }
   table.items { width: 100%; border-collapse: collapse; margin-top: 6mm; }
   table.items thead th {
     font-size: 7.4pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280;
@@ -249,8 +244,8 @@ export function renderInvoiceHtml(invoice: Invoice, settings: Settings, opts: Te
 
     <h1 class="title">Rechnung<span>${esc(number)}</span></h1>
 
-    <div class="salutation">${salutation}</div>
-    ${intro.trim() ? `<div class="intro">${keepTogether(multiline(intro), number)}</div>` : ''}
+    ${salutation ? `<div class="salutation">${multiline(salutation)}</div>` : ''}
+    ${intro.trim() ? `<div class="intro${salutation ? '' : ' intro-first'}">${keepTogether(multiline(intro), number)}</div>` : ''}
 
     <table class="items">
       <thead>

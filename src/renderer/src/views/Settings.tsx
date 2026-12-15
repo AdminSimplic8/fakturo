@@ -332,6 +332,49 @@ export function SettingsView() {
                 </span>
               </div>
 
+              <div>
+                <span className="label">Angaben auf der Rechnung</span>
+                <div className="divide-y divide-slate-100 rounded-xl bg-slate-50 px-4">
+                  <div className="py-3.5">
+                    <Toggle
+                      checked={form.invoice.showServiceDate}
+                      onChange={(v) => setInvoice({ showServiceDate: v })}
+                      label="Leistungsdatum anzeigen"
+                      description="Zeile „Leistungsdatum“ im Rechnungskopf (bei leerem Feld = Rechnungsdatum). Hinweis: Nach § 14 UStG muss eine Rechnung den Zeitpunkt der Leistung nennen – ohne diese Zeile z. B. als Satz im Einleitungstext."
+                    />
+                  </div>
+                  <div className="py-3.5">
+                    <Toggle
+                      checked={form.invoice.showDueDate}
+                      onChange={(v) => setInvoice({ showDueDate: v })}
+                      label="„Zahlbar bis“ anzeigen"
+                      description="Zeile „Zahlbar bis“ im Rechnungskopf (Rechnungsdatum + Zahlungsziel). Für die Markierung „überfällig“ in Fakturo zählt das Zahlungsziel immer."
+                    />
+                  </div>
+                  <div className="py-3.5">
+                    <Toggle
+                      checked={form.invoice.showSalutation}
+                      onChange={(v) => setInvoice({ showSalutation: v })}
+                      label="Anrede über der Tabelle"
+                      description="Zum Beispiel „Sehr geehrter Herr Müller,“ über dem Einleitungstext."
+                    />
+                    <AnimatePresence initial={false}>
+                      {form.invoice.showSalutation && (
+                        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                          <Field
+                            label="Text der Anrede"
+                            className="pt-3.5 pl-14"
+                            hint="{anrede} = automatisch passend zum Kunden („Sehr geehrte Frau …,“ / „Sehr geehrte Damen und Herren,“). Weitere Platzhalter: {vorname} {nachname} {kunde}. Tipp: Nach der Anrede den Einleitungstext klein beginnen („vielen Dank …“)."
+                          >
+                            <Input value={form.invoice.salutationText} onChange={(e) => setInvoice({ salutationText: e.target.value })} placeholder="{anrede}" />
+                          </Field>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </div>
+
               <Field label="Einleitungstext">
                 <Textarea rows={2} value={form.invoice.introText} onChange={(e) => setInvoice({ introText: e.target.value })} />
               </Field>
@@ -356,7 +399,7 @@ export function SettingsView() {
             <Field label="Betreff">
               <Input value={form.invoice.emailSubject} onChange={(e) => setInvoice({ emailSubject: e.target.value })} />
             </Field>
-            <Field label="Nachricht" hint="Platzhalter: {anrede} {nummer} {betrag} {faellig} {kunde} {firma}">
+            <Field label="Nachricht" hint="Platzhalter: {anrede} {vorname} {nachname} {nummer} {betrag} {faellig} {kunde} {firma}">
               <Textarea rows={8} value={form.invoice.emailBody} onChange={(e) => setInvoice({ emailBody: e.target.value })} />
             </Field>
           </div>

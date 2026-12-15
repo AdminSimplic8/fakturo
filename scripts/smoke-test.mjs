@@ -5,6 +5,7 @@ import { _electron as electron } from 'playwright-core'
 import { createRequire } from 'node:module'
 import { mkdirSync, rmSync, existsSync, statSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { inflateRawSync } from 'node:zlib'
 
 const require = createRequire(import.meta.url)
 const root = resolve(import.meta.dirname, '..')
@@ -19,7 +20,7 @@ console.log(packagedExe ? `Teste gepackte App: ${packagedExe}` : 'Teste Entwickl
 const app = await electron.launch({
   executablePath: packagedExe ?? require('electron'),
   args: packagedExe ? [] : [root],
-  env: { ...process.env, FAKTURO_HOME: home }
+  env: { ...process.env, FAKTURO_HOME: home, FAKTURO_TEST: '1' }
 })
 const page = await app.firstWindow()
 page.on('console', (m) => m.type() === 'error' && console.log('[renderer error]', m.text()))
@@ -32,6 +33,34 @@ const shot = async (name) => {
   console.log('📸', name)
 }
 const step = (s) => console.log('→', s)
+const fail = []
+const check = (ok, msg) => {
+  console.log(ok ? `✓ ${msg}` : `✗ ${msg}`)
+  if (!ok) fail.push(msg)
+}
+const previewText = () => page.frameLocator('iframe[title="Rechnungsvorschau"]').first().locator('body').innerText()
+
+/** Text aus word/document.xml einer .docx-Datei (ZIP) lesen – ohne Zusatzpakete. */
+const docxText = (file) => {
+  const buf = readFileSync(file)
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]))
+  let p = buf.readUInt32LE(eocd + 16)
+  for (let n = buf.readUInt16LE(eocd + 10); n > 0; n--) {
+    const method = buf.readUInt16LE(p + 10)
+    const size = buf.readUInt32LE(p + 20)
+    const nameLen = buf.readUInt16LE(p + 28)
+    const skip = nameLen + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32)
+    const local = buf.readUInt32LE(p + 42)
+    if (buf.toString('utf8', p + 46, p + 46 + nameLen) === 'word/document.xml') {
+      const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
+      const raw = buf.subarray(start, start + size)
+      const xml = (method === 8 ? inflateRawSync(raw) : raw).toString('utf8')
+      return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')
+    }
+    p += 46 + skip
+  }
+  return ''
+}
 
 // Datei-Dialoge und Mail-Programm im Hauptprozess ersetzen
 await app.evaluate(({ dialog, shell }, outDir) => {
@@ -123,9 +152,20 @@ const qty = page.locator('label', { hasText: 'Menge' }).nth(1).locator('input')
 await qty.fill('12')
 await addProd('Hosting')
 await page.locator('label', { hasText: 'Menge' }).nth(2).locator('input').fill('12')
-await page.locator('label', { hasText: 'Leistungsdatum' }).locator('input').fill('01.11.–30.11.2026')
 await page.getByText('Alle Änderungen gespeichert').waitFor({ timeout: 8000 })
 await shot('05-rechnung-editor')
+
+// Standard: kein Leistungsdatum, kein „Zahlbar bis“, keine Anrede
+step('Standard-Rechnung ohne Leistungsdatum / Zahlbar bis / Anrede')
+check((await page.locator('label', { hasText: 'Leistungsdatum' }).count()) === 0, 'Editor: kein Feld „Leistungsdatum“')
+check((await page.locator('label', { hasText: 'Zahlbar bis' }).count()) === 0, 'Editor: kein Feld „Zahlbar bis“')
+await page.waitForTimeout(400)
+let pv = await previewText()
+check(!pv.includes('Leistungsdatum'), 'Vorschau: ohne „Leistungsdatum“')
+check(!pv.includes('Zahlbar bis'), 'Vorschau: ohne „Zahlbar bis“')
+check(!pv.includes('Sehr geehrte'), 'Vorschau: ohne Anrede')
+check(pv.includes('Vielen Dank für Ihren Auftrag'), 'Vorschau: Einleitung beginnt groß')
+check(!/bis zum \d/.test(pv), 'Vorschau: Schlusstext ohne Fälligkeitsdatum')
 
 step('Export PDF / Word / E-Mail')
 await page.getByRole('button', { name: 'PDF', exact: true }).click()
@@ -135,6 +175,11 @@ await page.getByText('Word-Datei gespeichert').waitFor({ timeout: 20000 })
 await page.getByRole('button', { name: 'Per E-Mail senden' }).click()
 await page.getByText('E-Mail vorbereitet').waitFor({ timeout: 20000 })
 await shot('06-export-toasts')
+{
+  const t = docxText(join(outDir, 'export-2.docx'))
+  check(t.includes('Rechnungsdatum') && !t.includes('Leistungsdatum') && !t.includes('Zahlbar bis'), 'Word: ohne Leistungsdatum / Zahlbar bis')
+  check(!t.includes('Sehr geehrte') && t.includes('Vielen Dank für Ihren Auftrag'), 'Word: ohne Anrede, Einleitung groß')
+}
 const mailto = await app.evaluate(() => globalThis.__mailto)
 console.log('mailto:', decodeURIComponent(mailto[0] ?? '').slice(0, 160).replace(/\r?\n/g, ' ⏎ '))
 
@@ -202,6 +247,79 @@ await shot('11-einstellungen')
 await page.locator('.scroll-area').first().evaluate((el) => (el.scrollTop = 1500))
 await shot('12-einstellungen-vorlage')
 
+// Kopieren & Einfügen in Eingabefeldern (Tastatur und Rechtsklick-Menü)
+step('Kopieren & Einfügen')
+const footerField = page.locator('label', { hasText: 'Zusätzliche Zeile in der Fußzeile' }).locator('input')
+const websiteField = page.locator('label', { hasText: 'Website' }).locator('input')
+const copyText = 'Kopiertest – Äpfel & Öl 123'
+await footerField.fill(copyText)
+await footerField.click()
+await page.keyboard.press('Control+A')
+await page.keyboard.press('Control+C')
+await page.waitForTimeout(200)
+const clip = await app.evaluate(({ clipboard }) => clipboard.readText())
+check(clip === copyText, `Strg+C kopiert in die Zwischenablage (gelesen: "${clip}")`)
+await websiteField.click()
+await page.keyboard.press('Control+V')
+await page.waitForTimeout(200)
+check((await websiteField.inputValue()) === copyText, 'Strg+V fügt in ein Eingabefeld ein')
+await page.keyboard.press('Control+A')
+await page.keyboard.press('Control+X')
+await page.waitForTimeout(200)
+check((await websiteField.inputValue()) === '', 'Strg+X schneidet aus')
+
+await app.evaluate(({ clipboard }) => clipboard.writeText('Rechtsklick-Einfügen'))
+await app.evaluate(() => (globalThis.__fakturoContextMenu = null))
+await websiteField.click({ button: 'right' })
+await page.waitForTimeout(500)
+const menuLabels = await app.evaluate(() => {
+  const menu = globalThis.__fakturoContextMenu
+  return menu ? menu.items.filter((i) => i.type !== 'separator').map((i) => `${i.label}${i.enabled ? '' : ' (aus)'}`) : null
+})
+console.log('Rechtsklick-Menü:', menuLabels?.join(' · '))
+check(!!menuLabels && ['Ausschneiden', 'Kopieren', 'Einfügen', 'Alles auswählen'].every((l) => menuLabels.some((m) => m.startsWith(l))), 'Rechtsklick öffnet Menü mit Ausschneiden/Kopieren/Einfügen')
+await shot('13-rechtsklick-menue')
+await app.evaluate(() => {
+  const menu = globalThis.__fakturoContextMenu
+  menu?.closePopup()
+  menu?.getMenuItemById('paste')?.click()
+})
+await page.waitForTimeout(300)
+check((await websiteField.inputValue()) === 'Rechtsklick-Einfügen', 'Rechtsklick → Einfügen fügt ein')
+await page.getByRole('button', { name: 'Verwerfen' }).click()
+await page.waitForTimeout(400)
+
+// Leistungsdatum, Zahlbar bis und Anrede einschalten
+step('Leistungsdatum / Zahlbar bis / Anrede einschalten')
+await page.getByText('Leistungsdatum anzeigen').click()
+await page.getByText('„Zahlbar bis“ anzeigen').click()
+await page.getByText('Anrede über der Tabelle').click()
+await page.locator('label', { hasText: 'Text der Anrede' }).locator('input').waitFor()
+await shot('14-einstellungen-angaben')
+await page.getByRole('button', { name: 'Speichern' }).click()
+await page.waitForTimeout(500)
+await page.getByRole('button', { name: 'Rechnungen' }).first().click()
+await page.getByText(/^RE-\d{4}-0001$/).first().click()
+await page.locator('label', { hasText: 'Leistungsdatum' }).locator('input').fill('01.11.–30.11.2026')
+check((await page.locator('label', { hasText: 'Zahlbar bis' }).count()) === 1, 'Editor: Feld „Zahlbar bis“ sichtbar')
+await page.getByText('Alle Änderungen gespeichert').waitFor({ timeout: 8000 })
+await page.waitForTimeout(400)
+pv = await previewText()
+check(pv.includes('Leistungsdatum') && pv.includes('01.11.–30.11.2026'), 'Vorschau: Leistungsdatum sichtbar')
+check(pv.includes('Zahlbar bis'), 'Vorschau: „Zahlbar bis“ sichtbar')
+check(pv.includes('Sehr geehrter Herr Huber,'), 'Vorschau: Anrede „Sehr geehrter Herr Huber,“')
+await shot('15-rechnung-mit-angaben')
+await page.getByRole('button', { name: 'Word', exact: true }).click()
+await page.getByText('Word-Datei gespeichert').last().waitFor({ timeout: 20000 })
+await page.waitForTimeout(300)
+{
+  const t = docxText(join(outDir, 'export-4.docx'))
+  check(t.includes('Leistungsdatum') && t.includes('01.11.–30.11.2026') && t.includes('Zahlbar bis'), 'Word: Leistungsdatum und Zahlbar bis sichtbar')
+  check(t.includes('Sehr geehrter Herr Huber,'), 'Word: Anrede sichtbar')
+}
+await page.getByRole('button', { name: 'Einstellungen' }).click()
+await page.waitForTimeout(500)
+
 // Kleinunternehmer-Modus kurz prüfen
 await page.locator('.scroll-area').first().evaluate((el) => (el.scrollTop = 700))
 await page.getByText('Kleinunternehmer (§ 19 UStG)').click()
@@ -223,8 +341,7 @@ const invoicesJson = JSON.parse(readFileSync(join(home, 'Daten', 'rechnungen.jso
 console.log('Rechnungsnummern:', invoicesJson.data.map((i) => i.number).join(', '))
 
 // Exportdateien prüfen
-const fail = []
-for (const [f, magic] of [['export-1.pdf', '%PDF'], ['export-2.docx', 'PK'], ['export-3.pdf', '%PDF'], ['export-4.pdf', '%PDF']]) {
+for (const [f, magic] of [['export-1.pdf', '%PDF'], ['export-2.docx', 'PK'], ['export-3.pdf', '%PDF'], ['export-4.docx', 'PK'], ['export-5.pdf', '%PDF']]) {
   const p = join(outDir, f)
   if (!existsSync(p)) fail.push(`${f} fehlt`)
   else if (!readFileSync(p).subarray(0, 4).toString('latin1').startsWith(magic)) fail.push(`${f} ist kein gültiges ${magic}`)

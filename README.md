@@ -39,7 +39,7 @@ Für Updates einfach die neue `Fakturo-Setup.exe` installieren – deine Daten b
 | 🧾 **Rechnungen** | Kunde wählen, Produkte oder freie Positionen hinzufügen, fertig. Live-Vorschau, automatische Rechnungsnummern, automatisches Speichern, Status *offen / bezahlt / überfällig*. |
 | 👥 **Kunden (CRM)** | Firma, Ansprechpartner, Adresse, E-Mail, Telefon, USt-IdNr., Notizen – plus Übersicht aller Rechnungen und Umsätze pro Kunde. |
 | 📦 **Produkte** | Name und Preis genügen. Optional Einheit, Steuersatz und Beschreibung. |
-| 🎨 **Einheitliche Vorlage** | Logo, Firmenkopf, Fußzeile mit Kontakt-, Bank- und Steuerdaten, Akzentfarbe, Einleitungs- und Schlusstext. |
+| 🎨 **Einheitliche Vorlage** | Logo, Firmenkopf, Fußzeile mit Kontakt-, Bank- und Steuerdaten, Akzentfarbe, Einleitungs- und Schlusstext. Leistungsdatum, „Zahlbar bis“ und Anrede lassen sich in den Einstellungen ein- und ausblenden (Standard: aus). |
 | % **Steuern** | Eigene Mehrwertsteuersätze (z. B. 19 %, 7 %, 0 %), Standardsatz, Kleinunternehmer-Regelung nach § 19 UStG. |
 | 📄 **Export** | PDF und Word (.docx) – mehrseitig mit Seitenzahlen. |
 | ✉️ **E-Mail** | Öffnet dein E-Mail-Programm mit Empfänger, Betreff und Text. Die PDF wird gleichzeitig gespeichert und der Ordner geöffnet. |
@@ -49,6 +49,13 @@ Für Updates einfach die neue `Fakturo-Setup.exe` installieren – deine Daten b
   <img src="docs/screenshots/rechnung.png" width="49%" alt="Rechnung erstellen">
   <img src="docs/screenshots/vorlage.png" width="49%" alt="Rechnungsvorlage">
 </p>
+
+## Neu in Version 1.0.2
+
+- **Leistungsdatum** und **„Zahlbar bis“** erscheinen standardmäßig nicht mehr auf der Rechnung. Unter *Einstellungen → Rechnungsvorlage → Angaben auf der Rechnung* lassen sie sich einschalten.
+- Die **Anrede** („Sehr geehrter Herr …“) über der Tabelle ist standardmäßig aus. Wer sie einschaltet, kann ihren Text frei festlegen, mit Platzhaltern wie `{anrede}` oder `{vorname}`.
+- **Kopieren & Einfügen:** Ein Rechtsklick in ein Eingabefeld öffnet jetzt ein Menü mit Ausschneiden, Kopieren, Einfügen, Alles auswählen und Rechtschreibvorschlägen. Strg+C, Strg+V und Strg+X werden automatisch getestet.
+- Wer die Standardtexte nie geändert hat, bekommt neue Fassungen: Der Schlusstext nennt kein Fälligkeitsdatum mehr, und die Einleitung beginnt mit einem Großbuchstaben. Eigene Texte bleiben unverändert.
 
 ## Wo liegen meine Daten?
 
@@ -114,7 +121,7 @@ npm run dist:win     # Windows-Installer bauen → dist/Fakturo-Setup.exe
 **Neue Version veröffentlichen:** Version in `package.json` erhöhen, dann
 
 ```bash
-git tag v1.0.1 && git push --tags
+git tag v1.0.2 && git push --tags
 ```
 
 GitHub Actions baut daraufhin auf einem Windows-Rechner den Installer, testet die App automatisch

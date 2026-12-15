@@ -149,9 +149,40 @@ export function fillPlaceholders(text: string, invoice: Invoice, settings: Setti
     betrag: formatMoney(gross),
     kunde: customerDisplayName(invoice.customer),
     anrede: letterSalutation(invoice.customer),
+    vorname: invoice.customer?.firstName ?? '',
+    nachname: invoice.customer?.lastName ?? '',
     firma: settings.company.name || settings.company.owner
   }
   return text.replace(/\{(\w+)\}/g, (all, key: string) => (key in map ? map[key] : all))
+}
+
+// ---------- Inhalte der Rechnung (gemeinsam für Vorschau, PDF und Word) ----------
+
+/** Angaben rechts neben der Anschrift. Leistungsdatum und „Zahlbar bis“ nur, wenn in den Einstellungen eingeschaltet. */
+export function invoiceMetaRows(invoice: Invoice, settings: Settings, number: string): [string, string][] {
+  const opts = settings.invoice
+  const rows: [string, string][] = [
+    ['Rechnungsnr.', number],
+    ['Rechnungsdatum', formatDate(invoice.date)]
+  ]
+  if (opts.showServiceDate) rows.push(['Leistungsdatum', invoice.serviceDate.trim() || formatDate(invoice.date)])
+  if (invoice.customer?.number) rows.push(['Kundennr.', invoice.customer.number])
+  if (invoice.customer?.vatId) rows.push(['USt-IdNr. Kunde', invoice.customer.vatId])
+  if (opts.showDueDate && invoice.dueDate) rows.push(['Zahlbar bis', formatDate(invoice.dueDate)])
+  return rows
+}
+
+/** Anrede über der Positionstabelle – leer, wenn sie in den Einstellungen ausgeschaltet ist. */
+export function invoiceSalutation(invoice: Invoice, settings: Settings, numberOverride?: string): string {
+  if (!settings.invoice.showSalutation) return ''
+  return fillPlaceholders(settings.invoice.salutationText, invoice, settings, numberOverride).trim()
+}
+
+/** Einleitungstext. Ohne Anrede davor beginnt er immer mit einem Großbuchstaben. */
+export function invoiceIntro(invoice: Invoice, settings: Settings, numberOverride?: string): string {
+  const text = fillPlaceholders(invoice.introText, invoice, settings, numberOverride)
+  if (invoiceSalutation(invoice, settings, numberOverride)) return text
+  return text.replace(/^(\s*)(\p{Ll})/u, (_all, space: string, letter: string) => space + letter.toUpperCase())
 }
 
 export function isOverdue(invoice: Invoice, todayIso: string): boolean {

@@ -23,14 +23,18 @@ export const DEFAULT_SETTINGS: Settings = {
     includeYear: true,
     nextNumber: 1,
     paymentTermDays: 14,
+    showServiceDate: false,
+    showDueDate: false,
+    showSalutation: false,
+    salutationText: '{anrede}',
     accentColor: '#4f46e5',
-    introText: 'vielen Dank für Ihren Auftrag. Hiermit stelle ich Ihnen folgende Leistungen in Rechnung:',
+    introText: 'Vielen Dank für Ihren Auftrag. Hiermit stelle ich Ihnen folgende Leistungen in Rechnung:',
     closingText:
-      'Bitte überweisen Sie den Rechnungsbetrag bis zum {faellig} unter Angabe der Rechnungsnummer {nummer} auf das unten genannte Konto.\n\nMit freundlichen Grüßen',
+      'Bitte überweisen Sie den Rechnungsbetrag unter Angabe der Rechnungsnummer {nummer} auf das unten genannte Konto.\n\nMit freundlichen Grüßen',
     footerNote: '',
     emailSubject: 'Rechnung {nummer}',
     emailBody:
-      '{anrede}\n\nanbei erhalten Sie die Rechnung {nummer} über {betrag}.\nBitte begleichen Sie den Betrag bis zum {faellig}.\n\nVielen Dank für die Zusammenarbeit!\n\nMit freundlichen Grüßen\n{firma}'
+      '{anrede}\n\nanbei erhalten Sie die Rechnung {nummer} über {betrag}.\n\nVielen Dank für die Zusammenarbeit!\n\nMit freundlichen Grüßen\n{firma}'
   },
   tax: {
     rates: [19, 7, 0],
@@ -38,7 +42,27 @@ export const DEFAULT_SETTINGS: Settings = {
     smallBusiness: false,
     smallBusinessNote: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.'
   },
-  onboarded: false
+  onboarded: false,
+  schemaVersion: 2
+}
+
+/**
+ * Standardtexte bis Version 1.0.1. Sie nannten das Fälligkeitsdatum bzw. begannen klein (nach der Anrede).
+ * Wer sie unverändert übernommen hat, bekommt beim Update die neuen Standardtexte.
+ */
+const TEXT_MIGRATIONS_V2: Partial<Record<keyof Settings['invoice'], [string, string]>> = {
+  introText: [
+    'vielen Dank für Ihren Auftrag. Hiermit stelle ich Ihnen folgende Leistungen in Rechnung:',
+    DEFAULT_SETTINGS.invoice.introText
+  ],
+  closingText: [
+    'Bitte überweisen Sie den Rechnungsbetrag bis zum {faellig} unter Angabe der Rechnungsnummer {nummer} auf das unten genannte Konto.\n\nMit freundlichen Grüßen',
+    DEFAULT_SETTINGS.invoice.closingText
+  ],
+  emailBody: [
+    '{anrede}\n\nanbei erhalten Sie die Rechnung {nummer} über {betrag}.\nBitte begleichen Sie den Betrag bis zum {faellig}.\n\nVielen Dank für die Zusammenarbeit!\n\nMit freundlichen Grüßen\n{firma}',
+    DEFAULT_SETTINGS.invoice.emailBody
+  ]
 }
 
 export const UNITS = ['Stück', 'Std.', 'Tag', 'Pauschal', 'km', 'Monat', 'm²', 'kg']
@@ -76,11 +100,19 @@ export function addDays(isoDate: string, days: number): string {
 /** Ergänzt fehlende Felder (z. B. nach einem Update der App) mit Standardwerten. */
 export function mergeSettings(saved: Partial<Settings> | null | undefined): Settings {
   const s = saved ?? {}
+  const invoice = { ...DEFAULT_SETTINGS.invoice, ...(s.invoice ?? {}) }
+  // Einstellungen aus Version 1.0.0/1.0.1 (ohne schemaVersion): unveränderte alte Standardtexte ersetzen
+  if ((s.schemaVersion ?? 1) < 2) {
+    for (const [key, [oldText, newText]] of Object.entries(TEXT_MIGRATIONS_V2) as [keyof Settings['invoice'], [string, string]][]) {
+      if (invoice[key] === oldText) (invoice as Record<string, unknown>)[key] = newText
+    }
+  }
   return {
     company: { ...DEFAULT_SETTINGS.company, ...(s.company ?? {}) },
-    invoice: { ...DEFAULT_SETTINGS.invoice, ...(s.invoice ?? {}) },
+    invoice,
     tax: { ...DEFAULT_SETTINGS.tax, ...(s.tax ?? {}) },
-    onboarded: s.onboarded ?? false
+    onboarded: s.onboarded ?? false,
+    schemaVersion: DEFAULT_SETTINGS.schemaVersion
   }
 }
 

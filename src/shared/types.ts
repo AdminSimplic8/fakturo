@@ -29,6 +29,14 @@ export interface InvoiceSettings {
   includeYear: boolean
   nextNumber: number
   paymentTermDays: number
+  /** Zeile „Leistungsdatum“ auf der Rechnung anzeigen (Standard: aus). */
+  showServiceDate: boolean
+  /** Zeile „Zahlbar bis“ auf der Rechnung anzeigen (Standard: aus). */
+  showDueDate: boolean
+  /** Anrede über der Positionstabelle anzeigen (Standard: aus). */
+  showSalutation: boolean
+  /** Text der Anrede, z. B. "{anrede}" oder "Hallo {vorname},". */
+  salutationText: string
   accentColor: string
   introText: string
   closingText: string
@@ -49,6 +57,8 @@ export interface Settings {
   invoice: InvoiceSettings
   tax: TaxSettings
   onboarded: boolean
+  /** Version des Einstellungsformats (für Anpassungen nach Updates). */
+  schemaVersion: number
 }
 
 export interface Customer {

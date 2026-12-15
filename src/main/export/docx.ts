@@ -22,11 +22,12 @@ import {
   addressLines,
   calcTotals,
   fillPlaceholders,
-  formatDate,
   formatMoney,
   formatNumber,
   formatRate,
-  letterSalutation,
+  invoiceIntro,
+  invoiceMetaRows,
+  invoiceSalutation,
   lineNet
 } from '@shared/calc'
 import { PAGE, footerColumns } from '@shared/invoice-template'
@@ -174,14 +175,7 @@ export async function renderDocx(invoice: Invoice, settings: Settings): Promise<
     ...addressLines(invoice.customer).map((l) => para(l, { size: 10 }))
   ]
 
-  const meta: [string, string][] = [
-    ['Rechnungsnr.', number],
-    ['Rechnungsdatum', formatDate(invoice.date)],
-    ['Leistungsdatum', invoice.serviceDate.trim() || formatDate(invoice.date)]
-  ]
-  if (invoice.customer?.number) meta.push(['Kundennr.', invoice.customer.number])
-  if (invoice.customer?.vatId) meta.push(['USt-IdNr. Kunde', invoice.customer.vatId])
-  if (invoice.dueDate) meta.push(['Zahlbar bis', formatDate(invoice.dueDate)])
+  const meta = invoiceMetaRows(invoice, settings, number)
 
   const metaLabelW = mm(30)
   const metaTable = new Table({
@@ -300,8 +294,9 @@ export async function renderDocx(invoice: Invoice, settings: Settings): Promise<
     rows: totRows
   })
 
-  const intro = fillPlaceholders(invoice.introText, invoice, settings)
-  const closing = fillPlaceholders(invoice.closingText, invoice, settings)
+  const intro = invoiceIntro(invoice, settings, number)
+  const closing = fillPlaceholders(invoice.closingText, invoice, settings, number)
+  const salutation = invoiceSalutation(invoice, settings, number)
 
   const body: (Paragraph | Table)[] = [
     head,
@@ -314,8 +309,8 @@ export async function renderDocx(invoice: Invoice, settings: Settings): Promise<
         new TextRun({ text: `   ${number}`, font: FONT, size: pt(12), color: LIGHT })
       ]
     }),
-    para(letterSalutation(invoice.customer), { before: mm(6) }),
-    ...(intro.trim() ? intro.split('\n').map((line, i) => para(line, { before: i === 0 ? 100 : 0 })) : []),
+    ...(salutation ? salutation.split('\n').map((line, i) => para(line, { before: i === 0 ? mm(6) : 0 })) : []),
+    ...(intro.trim() ? intro.split('\n').map((line, i) => para(line, { before: i === 0 ? (salutation ? 100 : mm(6)) : 0 })) : []),
     para('', { after: mm(4) }),
     itemsTable,
     para('', { after: mm(3) }),

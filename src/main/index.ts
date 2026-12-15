@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { setupPaths } from './paths'
 import { Database } from './store'
 import { registerIpc } from './ipc'
+import { setupContextMenu } from './context-menu'
 
 // Ordnerstruktur muss vor "ready" feststehen
 const paths = setupPaths()
@@ -38,6 +39,9 @@ if (!app.requestSingleInstanceLock()) {
         spellcheck: true
       }
     })
+
+    // Rechtsklick-Menü mit Ausschneiden/Kopieren/Einfügen für alle Eingabefelder
+    setupContextMenu(mainWindow)
 
     mainWindow.once('ready-to-show', () => {
       if (process.env.FAKTURO_HIDDEN !== '1') mainWindow?.show()
