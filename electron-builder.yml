@@ -1,0 +1,51 @@
+# Build-Konfiguration für den Windows-Installer (electron-builder)
+appId: de.fakturo.app
+productName: Fakturo
+copyright: Copyright © 2026 Fakturo
+
+compression: maximum
+
+directories:
+  buildResources: build
+  output: dist
+
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - '!**/*.map'
+
+# Fakturo braucht nur Deutsch (kleinerer Installer)
+electronLanguages:
+  - de
+  - en-US
+
+win:
+  executableName: Fakturo
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+# Ein-Klick-Installer: Doppelklick → installiert → startet. Keine Admin-Rechte nötig.
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  artifactName: Fakturo-Setup.${ext}
+  shortcutName: Fakturo
+  uninstallDisplayName: Fakturo
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  # Rechnungen/Kunden bleiben bei Deinstallation oder Update erhalten
+  deleteAppDataOnUninstall: false
+  installerLanguages:
+    - de_DE
+  language: '1031'
+
+mac:
+  target: dir
+  category: public.app-category.business
+
+publish: null

@@ -1,0 +1,68 @@
+name: Windows-Installer bauen
+
+# Läuft bei jedem Versions-Tag (z. B. v1.0.0) und kann auch manuell gestartet werden.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v7
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Typen prüfen
+        run: npm run typecheck
+
+      - name: App bauen und Installer erstellen
+        run: npm run dist:win
+
+      - name: App unter Windows automatisch testen (Klick-Durchlauf, PDF, Word, E-Mail)
+        run: node scripts/smoke-test.mjs
+        env:
+          FAKTURO_EXE: dist/win-unpacked/Fakturo.exe
+
+      - name: Test-Screenshots und Beispiel-Exporte speichern
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Testergebnisse-Windows
+          path: test-output/
+          if-no-files-found: ignore
+
+      - name: Installer als Build-Artefakt speichern
+        uses: actions/upload-artifact@v7
+        with:
+          name: Fakturo-Setup
+          path: dist/Fakturo-Setup.exe
+          if-no-files-found: error
+
+      - name: GitHub-Release veröffentlichen
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Fakturo ${{ github.ref_name }}
+          files: dist/Fakturo-Setup.exe
+          make_latest: true
+          body: |
+            ## Fakturo ${{ github.ref_name }}
+
+            **Installation:** `Fakturo-Setup.exe` herunterladen und doppelklicken – fertig.
+
+            > Hinweis: Da der Installer (noch) nicht digital signiert ist, zeigt Windows beim ersten Start evtl.
+            > „Der Computer wurde durch Windows geschützt“. Dann auf **Weitere Informationen → Trotzdem ausführen** klicken.
