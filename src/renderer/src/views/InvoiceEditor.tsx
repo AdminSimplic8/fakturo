@@ -25,6 +25,8 @@ import {
   customerDisplayName,
   formatInvoiceNumber,
   formatMoney,
+  nextInvoiceCounter,
+  yearOf,
   formatRate,
   lineNet,
   snapshotCustomer
@@ -111,7 +113,8 @@ export function InvoiceEditor({ initial, isNew }: { initial: Invoice; isNew: boo
   const selectCustomer = (c: Customer) => update({ customerId: c.id, customer: snapshotCustomer(c) })
 
   const totals = useMemo(() => calcTotals(inv.items, settings.tax.smallBusiness), [inv.items, settings.tax.smallBusiness])
-  const previewNumber = inv.number || formatInvoiceNumber(settings, settings.invoice.nextNumber, new Date(inv.date || Date.now()))
+  const previewYear = yearOf(inv.date)
+  const previewNumber = inv.number || formatInvoiceNumber(settings, nextInvoiceCounter(settings, previewYear, data.invoices), previewYear)
   const term = diffDays(inv.date, inv.dueDate)
 
   // --- Aktionen ---

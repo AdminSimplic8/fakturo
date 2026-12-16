@@ -3,7 +3,7 @@
 // Aufruf: npm run build && node scripts/smoke-test.mjs
 import { _electron as electron } from 'playwright-core'
 import { createRequire } from 'node:module'
-import { mkdirSync, rmSync, existsSync, statSync, readFileSync } from 'node:fs'
+import { mkdirSync, rmSync, existsSync, statSync, readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 
@@ -299,7 +299,7 @@ await shot('14-einstellungen-angaben')
 await page.getByRole('button', { name: 'Speichern' }).click()
 await page.waitForTimeout(500)
 await page.getByRole('button', { name: 'Rechnungen' }).first().click()
-await page.getByText(/^RE-\d{4}-0001$/).first().click()
+await page.getByText(/^RE-0001\/\d{4}$/).first().click()
 await page.locator('label', { hasText: 'Leistungsdatum' }).locator('input').fill('01.11.–30.11.2026')
 check((await page.locator('label', { hasText: 'Zahlbar bis' }).count()) === 1, 'Editor: Feld „Zahlbar bis“ sichtbar')
 await page.getByText('Alle Änderungen gespeichert').waitFor({ timeout: 8000 })
@@ -349,6 +349,56 @@ for (const [f, magic] of [['export-1.pdf', '%PDF'], ['export-2.docx', 'PK'], ['e
 }
 if (!mailto[0]?.startsWith('mailto:buchhaltung@alpenblick.example?subject=')) fail.push('mailto-Link falsch')
 if (invoicesJson.data.length !== 5) fail.push('Anzahl Rechnungen falsch')
+
+// Rechnungsnummern: Standardformat RE-0001/JJJJ, Jahr = Jahr des Rechnungsdatums, keine doppelten Nummern
+step('Rechnungsnummern')
+check(
+  invoicesJson.data.every((i) => new RegExp(`^RE-\\d{4}/${i.date.slice(0, 4)}$`).test(i.number)),
+  `Format RE-0001/JJJJ (${invoicesJson.data.map((i) => i.number).join(', ')})`
+)
+check(new Set(invoicesJson.data.map((i) => i.number)).size === invoicesJson.data.length, 'Rechnungsnummern eindeutig')
+const firstInv = invoicesJson.data.find((i) => i.customer?.company === 'Alpenblick Hotel GmbH' && i.items.length === 3)
+check(firstInv?.number === `RE-0001/${firstInv?.date.slice(0, 4)}`, `erste Rechnung ist RE-0001/JJJJ (${firstInv?.number})`)
+// E-Mail-Archiv: „/“ aus der Nummer wird im Dateinamen zu „-“
+const archived = readdirSync(join(home, 'Rechnungen', firstInv.date.slice(0, 4)))
+check(archived.some((f) => f.startsWith(`Rechnung ${firstInv.number.replace('/', '-')} - Alpenblick`)), `Archiv-Dateiname ohne „/“ (${archived[0]})`)
+
+// Eigenes Format: ohne Präfix, Bindestrich, Zähler 254 – in den Einstellungen setzen
+const year = new Date().getFullYear()
+await page.locator('.scroll-area').first().evaluate((el) => (el.scrollTop = 1500))
+await page.locator('label', { hasText: 'Präfix' }).locator('input').fill('')
+await page.getByRole('button', { name: 'Bindestrich -' }).click()
+const counterField = page.locator('label', { hasText: 'Nächste Nummer' }).locator('input')
+await counterField.click()
+await page.keyboard.press('Control+A')
+await page.keyboard.type('254')
+await page.waitForTimeout(300)
+check((await page.getByTestId('next-invoice-number').innerText()).trim() === `0254-${year}`, `Einstellungen zeigen nächste Nummer 0254-${year}`)
+await shot('16-einstellungen-rechnungsnummer')
+await page.getByRole('button', { name: 'Speichern' }).click()
+await page.waitForTimeout(500)
+const numbers = await page.evaluate(async (year) => {
+  const { customers } = await window.api.loadAll()
+  const make = async (date) => {
+    const { invoice } = await window.api.saveInvoice({
+      id: crypto.randomUUID(), number: '', status: 'open', date, serviceDate: '', dueDate: date,
+      customerId: customers[0].id, customer: { ...customers[0] },
+      items: [{ id: crypto.randomUUID(), productId: null, name: 'Test', description: '', quantity: 1, unit: 'Stück', price: 10, taxRate: 19 }],
+      introText: '', closingText: '', paidAt: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+    })
+    return invoice.number
+  }
+  return [
+    await make(`${year}-03-01`), // 0254 (eigener Startwert)
+    await make(`${year}-03-02`), // 0255
+    await make(`${year + 1}-01-03`), // neues Jahr → 0001
+    await make(`${year + 1}-01-04`), // 0002
+    await make(`${year - 1}-12-30`), // rückdatiert ins Vorjahr → erste Nummer dort
+    await make(`${year}-12-31`) // nachträglich im laufenden Jahr → 0256
+  ]
+}, year)
+const expected = [`0254-${year}`, `0255-${year}`, `0001-${year + 1}`, `0002-${year + 1}`, `0001-${year - 1}`, `0256-${year}`]
+check(JSON.stringify(numbers) === JSON.stringify(expected), `Zähler 254, Jahreswechsel, Rückdatierung: ${numbers.join(', ')}`)
 
 await app.close()
 if (fail.length) {

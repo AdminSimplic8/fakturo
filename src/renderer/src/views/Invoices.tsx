@@ -44,7 +44,7 @@ export function Invoices() {
         return true
       })
       .filter((i) => !q || `${i.number} ${customerDisplayName(i.customer)} ${i.items.map((x) => x.name).join(' ')}`.toLowerCase().includes(q))
-      .sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number))
+      .sort((a, b) => (b.date + b.number).localeCompare(a.date + a.number, 'de', { numeric: true }))
   }, [data.invoices, filter, query, t])
 
   const openSum = data.invoices.filter((i) => i.status === 'open').reduce((s, i) => s + invoiceGross(i, data.settings), 0)

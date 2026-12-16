@@ -25,9 +25,16 @@ export interface CompanySettings {
 }
 
 export interface InvoiceSettings {
+  /** Präfix der Rechnungsnummer, z. B. "RE". Leer = Nummer beginnt direkt mit dem Zähler. */
   prefix: string
+  /** Jahreszahl anhängen, z. B. RE-0001/2026. Der Zähler beginnt dann jedes Jahr neu bei 0001. */
   includeYear: boolean
+  /** Zeichen zwischen Zähler und Jahr. */
+  yearSeparator: '/' | '-'
+  /** Nächster Zählerstand (für das Jahr counterYear). */
   nextNumber: number
+  /** Jahr, auf das sich nextNumber bezieht (0 = noch nicht festgelegt). */
+  counterYear: number
   paymentTermDays: number
   /** Zeile „Leistungsdatum“ auf der Rechnung anzeigen (Standard: aus). */
   showServiceDate: boolean

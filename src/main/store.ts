@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, readFileSync, renameSync, writeFileSync } fro
 import { join } from 'node:path'
 import type { Customer, Invoice, Product, Settings } from '@shared/types'
 import { DEFAULT_SETTINGS, mergeSettings } from '@shared/defaults'
+import { yearOf } from '@shared/calc'
 
 interface Envelope<T> {
   app: 'Fakturo'
@@ -93,7 +94,17 @@ export class Database {
   }
 
   getSettings(): Settings {
-    return mergeSettings(this.settings.get())
+    const settings = mergeSettings(this.settings.get())
+    // Einstellungen bis Version 1.0.3 kennen das Zählerjahr noch nicht: aus den vorhandenen Rechnungen ableiten,
+    // damit der Zähler beim nächsten Jahreswechsel wie vorgesehen wieder bei 0001 beginnt.
+    if (!settings.invoice.counterYear) {
+      const years = this.invoices
+        .get()
+        .filter((i) => i.number)
+        .map((i) => yearOf(i.date))
+      if (years.length) settings.invoice = { ...settings.invoice, counterYear: Math.max(...years) }
+    }
+    return settings
   }
 }
 

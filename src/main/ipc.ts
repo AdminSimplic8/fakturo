@@ -3,13 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppData, AppInfo, Customer, ExportResult, Invoice, Product, Settings } from '@shared/types'
 import { mergeSettings, nowIso } from '@shared/defaults'
-import { customerDisplayName, fillPlaceholders, formatInvoiceNumber, nextCustomerNumber } from '@shared/calc'
+import { customerDisplayName, fillPlaceholders, formatInvoiceNumber, nextCustomerNumber, nextInvoiceCounter, yearOf } from '@shared/calc'
 import { Database, upsert } from './store'
 import type { AppPaths } from './paths'
 import { renderPdf } from './export/pdf'
 import { renderDocx } from './export/docx'
 
-/** Dateiname ohne verbotene Zeichen, z. B. "Rechnung RE-2026-0001 - Muster GmbH" */
+/** Dateiname ohne verbotene Zeichen, z. B. "Rechnung RE-0001-2026 - Muster GmbH" (aus „/“ wird „-“) */
 function fileBase(invoice: Invoice): string {
   const name = customerDisplayName(invoice.customer)
   return `Rechnung ${invoice.number}${name ? ` - ${name}` : ''}`
@@ -99,13 +99,17 @@ export function registerIpc(db: Database, paths: AppPaths): void {
     const taken = (num: string): boolean => list.some((x) => x.id !== saved.id && x.number === num)
 
     if (!saved.number) {
-      // Neue Rechnung: nächste freie Nummer aus dem Nummernkreis vergeben
-      const year = new Date(saved.date || Date.now())
-      let n = settings.invoice.nextNumber
+      // Neue Rechnung: nächste freie Nummer aus dem Nummernkreis vergeben (Jahr = Rechnungsdatum)
+      const year = yearOf(saved.date)
+      const { includeYear, counterYear } = settings.invoice
+      let n = nextInvoiceCounter(settings, year, list)
       while (taken(formatInvoiceNumber(settings, n, year))) n++
       saved.number = formatInvoiceNumber(settings, n, year)
-      settings = { ...settings, invoice: { ...settings.invoice, nextNumber: n + 1 } }
-      db.settings.set(settings)
+      // Rückdatierte Rechnungen in ein früheres Jahr verändern den Zähler des laufenden Jahres nicht
+      if (!includeYear || !counterYear || year >= counterYear) {
+        settings = { ...settings, invoice: { ...settings.invoice, nextNumber: n + 1, counterYear: Math.max(year, counterYear) } }
+        db.settings.set(settings)
+      }
     } else if (taken(saved.number)) {
       throw new Error(`Die Rechnungsnummer ${saved.number} ist bereits vergeben.`)
     }

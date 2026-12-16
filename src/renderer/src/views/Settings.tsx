@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Building2, FolderOpen, HardDrive, ImagePlus, Landmark, Mail, Palette, Percent, Plus, Save, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { AppInfo, Invoice, Logo, Settings } from '@shared/types'
-import { formatInvoiceNumber, formatRate, parseDecimal } from '@shared/calc'
+import { formatInvoiceNumber, formatRate, nextInvoiceCounter, parseDecimal } from '@shared/calc'
 import { ACCENT_COLORS, addDays, emptyInvoice, today, uid } from '@shared/defaults'
 import { useStore } from '../lib/store'
 import { useFeedback } from '../components/feedback'
 import { Page } from '../App'
 import { InvoicePreview } from '../components/InvoicePreview'
-import { Button, Field, Input, PageHeader, Select, Textarea, Toggle, cn } from '../components/ui'
+import { Button, Field, Input, NumberInput, PageHeader, Select, Textarea, Toggle, cn } from '../components/ui'
 
 function Card({ icon: Icon, title, text, children }: { icon: LucideIcon; title: string; text?: string; children: ReactNode }) {
   return (
@@ -122,7 +122,10 @@ export function SettingsView() {
     }
   }, [form])
 
-  const exampleNumber = formatInvoiceNumber(form, form.invoice.nextNumber)
+  // Rechnungsnummer: Zählerstand fürs laufende Jahr (mit Jahreszahl beginnt er jedes Jahr neu bei 0001)
+  const thisYear = new Date().getFullYear()
+  const counter = nextInvoiceCounter(form, thisYear, data.invoices)
+  const exampleNumber = formatInvoiceNumber(form, counter, thisYear)
 
   return (
     <Page>
@@ -314,23 +317,69 @@ export function SettingsView() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
-                <Field label="Nummern-Präfix">
-                  <Input value={form.invoice.prefix} onChange={(e) => setInvoice({ prefix: e.target.value })} />
-                </Field>
-                <Field label="Nächste Nummer">
-                  <Input type="number" min={1} value={form.invoice.nextNumber} onChange={(e) => setInvoice({ nextNumber: Math.max(1, Number(e.target.value) || 1) })} />
-                </Field>
-                <Field label="Zahlungsziel (Tage)">
-                  <Input type="number" min={0} value={form.invoice.paymentTermDays} onChange={(e) => setInvoice({ paymentTermDays: Math.max(0, Number(e.target.value) || 0) })} />
-                </Field>
+              <div>
+                <span className="label">Rechnungsnummer</span>
+                <div className="space-y-4 rounded-xl bg-slate-50 p-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <Field label="Präfix" hint="Leer lassen für Nummern ohne Präfix.">
+                      <Input value={form.invoice.prefix} onChange={(e) => setInvoice({ prefix: e.target.value })} placeholder="z. B. RE" />
+                    </Field>
+                    <Field
+                      label={form.invoice.includeYear ? `Nächste Nummer (${thisYear})` : 'Nächste Nummer'}
+                      hint="Zum Fortführen einer bestehenden Nummernfolge, z. B. 254."
+                    >
+                      <NumberInput
+                        value={counter}
+                        onChange={(v) => setInvoice({ nextNumber: Math.max(1, Math.floor(v)), counterYear: thisYear })}
+                      />
+                    </Field>
+                  </div>
+                  <Toggle
+                    checked={form.invoice.includeYear}
+                    onChange={(v) => setInvoice({ includeYear: v })}
+                    label="Jahreszahl anhängen"
+                    description="Der Zähler beginnt dann jedes Jahr automatisch neu bei 0001."
+                  />
+                  <AnimatePresence initial={false}>
+                    {form.invoice.includeYear && (
+                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                        <div className="flex items-center gap-3 pl-14">
+                          <span className="text-[13px] text-slate-500">Zeichen vor dem Jahr:</span>
+                          <div className="inline-flex rounded-xl bg-white p-1 ring-1 ring-slate-200">
+                            {(
+                              [
+                                ['/', 'Schrägstrich /'],
+                                ['-', 'Bindestrich -']
+                              ] as const
+                            ).map(([sep, label]) => (
+                              <button
+                                key={sep}
+                                onClick={() => setInvoice({ yearSeparator: sep })}
+                                className={cn(
+                                  'rounded-lg px-3 py-1.5 text-[13px] font-medium transition',
+                                  form.invoice.yearSeparator === sep ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+                                )}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                  <div className="flex items-center justify-between border-t border-slate-200/70 pt-3 text-[13px] text-slate-500">
+                    <span>So sieht die nächste Rechnungsnummer aus:</span>
+                    <span className="font-semibold text-ink" data-testid="next-invoice-number">
+                      {exampleNumber}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-                <Toggle checked={form.invoice.includeYear} onChange={(v) => setInvoice({ includeYear: v })} label="Jahreszahl in der Nummer" />
-                <span className="text-[13px] whitespace-nowrap text-slate-500">
-                  Nächste: <span className="font-semibold text-ink">{exampleNumber}</span>
-                </span>
-              </div>
+
+              <Field label="Zahlungsziel (Tage)" className="max-w-[200px]">
+                <Input type="number" min={0} value={form.invoice.paymentTermDays} onChange={(e) => setInvoice({ paymentTermDays: Math.max(0, Number(e.target.value) || 0) })} />
+              </Field>
 
               <div>
                 <span className="label">Angaben auf der Rechnung</span>

@@ -21,7 +21,9 @@ export const DEFAULT_SETTINGS: Settings = {
   invoice: {
     prefix: 'RE',
     includeYear: true,
+    yearSeparator: '/',
     nextNumber: 1,
+    counterYear: 0,
     paymentTermDays: 14,
     showServiceDate: false,
     showDueDate: false,

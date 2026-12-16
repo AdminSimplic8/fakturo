@@ -36,7 +36,7 @@ Für Updates einfach die neue `Fakturo-Setup.exe` installieren – deine Daten b
 
 | | |
 |---|---|
-| 🧾 **Rechnungen** | Kunde wählen, Produkte oder freie Positionen hinzufügen, fertig. Live-Vorschau, automatische Rechnungsnummern, automatisches Speichern, Status *offen / bezahlt / überfällig*. |
+| 🧾 **Rechnungen** | Kunde wählen, Produkte oder freie Positionen hinzufügen, fertig. Live-Vorschau, automatische Rechnungsnummern (z. B. `RE-0001/2026`, Präfix, Trennzeichen und Startwert frei wählbar), automatisches Speichern, Status *offen / bezahlt / überfällig*. |
 | 👥 **Kunden (CRM)** | Firma, Ansprechpartner, Adresse, E-Mail, Telefon, USt-IdNr., Notizen – plus Übersicht aller Rechnungen und Umsätze pro Kunde. |
 | 📦 **Produkte** | Name und Preis genügen. Optional Einheit, Steuersatz und Beschreibung. |
 | 🎨 **Einheitliche Vorlage** | Logo, Firmenkopf, Fußzeile mit Kontakt-, Bank- und Steuerdaten, Akzentfarbe, Einleitungs- und Schlusstext. Leistungsdatum, „Zahlbar bis“ und Anrede lassen sich in den Einstellungen ein- und ausblenden (Standard: aus). |
@@ -49,6 +49,16 @@ Für Updates einfach die neue `Fakturo-Setup.exe` installieren – deine Daten b
   <img src="docs/screenshots/rechnung.png" width="49%" alt="Rechnung erstellen">
   <img src="docs/screenshots/vorlage.png" width="49%" alt="Rechnungsvorlage">
 </p>
+
+## Neu in Version 1.0.4
+
+- **Neues Format der Rechnungsnummer:** `RE-0001/2026`, also Präfix, vierstelliger Zähler und Jahr. Unter *Einstellungen → Rechnungsvorlage → Rechnungsnummer* lässt sich alles anpassen:
+  - **Präfix** frei wählbar. Ist es leer, beginnt die Nummer direkt mit dem Zähler (`0001/2026`).
+  - **Zeichen vor dem Jahr:** Schrägstrich (`/`) oder Bindestrich (`-`).
+  - **Nächste Nummer** selbst setzen, z. B. `254`, um eine Nummernfolge aus einem anderen Programm fortzuführen.
+  - Der Zähler beginnt **jedes Jahr automatisch neu bei 0001**. Maßgeblich ist das Jahr des Rechnungsdatums.
+- Bereits vergebene Rechnungsnummern bleiben unverändert. Nach dem Update läuft der Zähler im laufenden Jahr weiter, z. B. von `RE-2026-0005` zu `RE-0006/2026`.
+- In Dateinamen wird aus `/` ein `-`, z. B. `Rechnung RE-0001-2026 - Muster GmbH.pdf`, weil Windows keinen Schrägstrich in Dateinamen erlaubt.
 
 ## Neu in Version 1.0.3
 
@@ -126,7 +136,7 @@ npm run dist:win     # Windows-Installer bauen → dist/Fakturo-Setup.exe
 **Neue Version veröffentlichen:** Version in `package.json` erhöhen, dann
 
 ```bash
-git tag v1.0.3 && git push --tags
+git tag v1.0.4 && git push --tags
 ```
 
 GitHub Actions baut daraufhin auf einem Windows-Rechner den Installer, testet die App automatisch

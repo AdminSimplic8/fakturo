@@ -124,10 +124,49 @@ export function letterSalutation(c: CustomerSnapshot | null): string {
 
 // ---------- Nummern ----------
 
-export function formatInvoiceNumber(settings: Settings, n: number, date = new Date()): string {
-  const { prefix, includeYear } = settings.invoice
-  const parts = [prefix.trim(), includeYear ? String(date.getFullYear()) : '', String(n).padStart(4, '0')].filter(Boolean)
-  return parts.join('-')
+/** Jahr aus einem Datum "YYYY-MM-DD" (ohne Zeitzonen-Verschiebung); ohne Datum das aktuelle Jahr. */
+export function yearOf(isoDate?: string | null): number {
+  const y = Number(String(isoDate ?? '').slice(0, 4))
+  return Number.isInteger(y) && y > 1900 ? y : new Date().getFullYear()
+}
+
+/** Präfix ohne Leerzeichen und ohne Bindestrich am Ende ("RE-" → "RE"). */
+const cleanPrefix = (prefix: string): string => prefix.trim().replace(/[-\s]+$/, '')
+
+const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')
+
+/**
+ * Rechnungsnummer aus Zählerstand und Jahr, z. B. "RE-0001/2026", "RE-0001-2026" oder ohne Präfix "0001/2026".
+ */
+export function formatInvoiceNumber(settings: Settings, n: number, year: number = new Date().getFullYear()): string {
+  const { includeYear, yearSeparator } = settings.invoice
+  const prefix = cleanPrefix(settings.invoice.prefix)
+  const counter = String(Math.max(0, Math.floor(n))).padStart(4, '0')
+  return `${prefix ? `${prefix}-` : ''}${counter}${includeYear ? `${yearSeparator === '-' ? '-' : '/'}${year}` : ''}`
+}
+
+/** Zählerstand aus einer Rechnungsnummer im aktuellen Format für das angegebene Jahr (sonst null). */
+export function counterOf(number: string, settings: Settings, year: number): number | null {
+  const { includeYear, yearSeparator } = settings.invoice
+  const prefix = cleanPrefix(settings.invoice.prefix)
+  const sep = yearSeparator === '-' ? '-' : '/'
+  const re = new RegExp(`^${prefix ? `${escapeRegex(prefix)}-` : ''}(\\d+)${includeYear ? `${escapeRegex(sep)}${year}` : ''}$`)
+  const m = re.exec(number.trim())
+  return m ? Number(m[1]) : null
+}
+
+/**
+ * Zählerstand für die nächste neue Rechnung mit dem angegebenen Jahr.
+ * - Mit Jahreszahl beginnt der Zähler in jedem neuen Jahr bei 1.
+ * - Den Stand fürs laufende Jahr legt man in den Einstellungen fest („Nächste Nummer“).
+ * - Rückdatierte Rechnungen in ein früheres Jahr bekommen die nächste freie Nummer jenes Jahres.
+ */
+export function nextInvoiceCounter(settings: Settings, year: number, invoices: Pick<Invoice, 'number'>[]): number {
+  const { includeYear, nextNumber, counterYear } = settings.invoice
+  if (!includeYear || !counterYear || year === counterYear) return Math.max(1, nextNumber)
+  if (year > counterYear) return 1
+  const used = invoices.map((i) => counterOf(i.number, settings, year)).filter((n): n is number => n !== null)
+  return used.length ? Math.max(...used) + 1 : 1
 }
 
 export function nextCustomerNumber(customers: Customer[]): string {
